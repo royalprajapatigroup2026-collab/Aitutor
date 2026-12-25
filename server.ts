@@ -198,6 +198,21 @@ async function createApp() {
   const app = express();
   app.use(express.json({ limit: '8mb' }));
 
+  const allowedOrigin = process.env.ALLOWED_ORIGIN?.trim();
+  if (allowedOrigin) {
+    app.use('/api', (req, res, next) => {
+      res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+      res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Vary', 'Origin');
+      if (req.method === 'OPTIONS') {
+        res.sendStatus(204);
+        return;
+      }
+      next();
+    });
+  }
+
   app.post('/api/pdf/analyze-page', async (req, res) => {
     if (!process.env.GEMINI_API_KEY) {
       res.status(500).json({ error: 'Invalid Key' });

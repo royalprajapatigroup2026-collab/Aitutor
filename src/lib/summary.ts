@@ -1,9 +1,11 @@
+import { getApiUrl } from './endpoint';
+
 export async function analyzePdfPage(
   pageNumber: number,
   imageData: string,
   embeddedText: string
 ): Promise<string> {
-  const response = await fetch('/api/pdf/analyze-page', {
+  const response = await fetch(getApiUrl('/api/pdf/analyze-page'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

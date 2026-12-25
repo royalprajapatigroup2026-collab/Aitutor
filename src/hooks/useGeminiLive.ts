@@ -11,6 +11,7 @@ import {
   createMicWorkletUrl,
   float32ToBase64Pcm16,
 } from '../lib/pcm';
+import { getLiveWsUrl } from '../lib/endpoint';
 
 const MAX_RECONNECT_ATTEMPTS = 2;
 
@@ -366,8 +367,7 @@ export function useGeminiLive({
         lastSyncedSignatureRef.current = `${activePage}:${pageObj?.ocrText ? 'ocr' : 'raw'}`;
       }
 
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/ws/live`;
+      const wsUrl = getLiveWsUrl();
 
       let fatalErrorReceived = false;
 

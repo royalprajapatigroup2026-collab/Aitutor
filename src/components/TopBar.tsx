@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { AppMode, VOICE_OPTIONS, VoiceId } from '../types';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface TopBarProps {
   mode: AppMode;
@@ -69,8 +70,9 @@ export function TopBar({
         </button>
       </div>
 
-      {/* Right: Voice selector */}
+      {/* Right: Install + Voice selector */}
       <div className="flex items-center gap-2 shrink-0">
+        <PWAInstallButton />
         <div className="relative" ref={menuRef}>
           <button
             type="button"

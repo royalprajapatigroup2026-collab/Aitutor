@@ -13,6 +13,7 @@ import { VoiceOrb } from './components/VoiceOrb';
 import { ControlDock } from './components/ControlDock';
 import { PdfViewer } from './components/PdfViewer';
 import { FloatingVoiceWidget } from './components/FloatingVoiceWidget';
+import { OfflineIndicator } from './components/OfflineIndicator';
 
 function formatTimer(totalSeconds: number): string {
   const m = Math.floor(totalSeconds / 60);
@@ -232,6 +233,7 @@ export default function App() {
           />
         </main>
       )}
+      <OfflineIndicator />
     </div>
   );
 }
