@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { AppMode, SpokenLanguage, VOICE_OPTIONS, VoiceId } from '../types';
+import { AppMode, VOICE_OPTIONS, VoiceId } from '../types';
 
 interface TopBarProps {
   mode: AppMode;
   onModeChange: (mode: AppMode) => void;
-  language: SpokenLanguage;
-  onLanguageChange: (language: SpokenLanguage) => void;
   voice: VoiceId;
   onVoiceChange: (voice: VoiceId) => void;
   isLive: boolean;
@@ -15,8 +13,6 @@ interface TopBarProps {
 export function TopBar({
   mode,
   onModeChange,
-  language,
-  onLanguageChange,
   voice,
   onVoiceChange,
   isLive,
@@ -38,7 +34,7 @@ export function TopBar({
   }, [voiceMenuOpen]);
 
   return (
-    <header className="relative z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[#27272A] bg-[#09090B] px-3 sm:px-5">
+    <header className="relative z-40 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[#27272A] bg-[#09090B] px-3 sm:px-5">
       {/* Left: Minimal Mode Switcher */}
       <div
         role="tablist"
@@ -73,48 +69,8 @@ export function TopBar({
         </button>
       </div>
 
-      {/* Right: Language toggle, Voice selector, API Key icon */}
+      {/* Right: Voice selector */}
       <div className="flex items-center gap-2 shrink-0">
-        {/* Spoken Language toggle */}
-        <div
-          role="group"
-          aria-label="Language"
-          className="hidden sm:flex items-center rounded-xl border border-[#27272A] bg-[#121215] p-0.5 shrink-0"
-        >
-          <button
-            type="button"
-            onClick={() => onLanguageChange('hindi')}
-            className={`h-8 rounded-[10px] px-3 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
-              language === 'hindi'
-                ? 'bg-[#27272A] text-[#FAFAFA]'
-                : 'text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            Hindi
-          </button>
-          <button
-            type="button"
-            onClick={() => onLanguageChange('hinglish')}
-            className={`h-8 rounded-[10px] px-3 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
-              language === 'hinglish'
-                ? 'bg-[#27272A] text-[#FAFAFA]'
-                : 'text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            Hinglish
-          </button>
-        </div>
-
-        {/* Compact mobile language toggle */}
-        <button
-          type="button"
-          onClick={() => onLanguageChange(language === 'hindi' ? 'hinglish' : 'hindi')}
-          className="sm:hidden inline-flex h-9 items-center rounded-xl border border-[#27272A] bg-[#121215] px-2.5 text-xs font-medium text-zinc-200 whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          {language === 'hindi' ? 'Hindi' : 'Hinglish'}
-        </button>
-
-        {/* Voice Selector */}
         <div className="relative" ref={menuRef}>
           <button
             type="button"

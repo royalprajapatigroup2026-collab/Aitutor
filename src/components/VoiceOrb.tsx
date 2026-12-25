@@ -6,7 +6,7 @@ interface VoiceOrbProps {
   state: OrbVisualState;
   inputAnalyserRef: MutableRefObject<AnalyserNode | null>;
   outputAnalyserRef: MutableRefObject<AnalyserNode | null>;
-  size?: 'lg' | 'md';
+  size?: 'lg' | 'md' | 'sm' | 'xs';
   onClick?: () => void;
 }
 
@@ -389,7 +389,11 @@ export function VoiceOrb({
   const sizeClass =
     size === 'lg'
       ? 'h-[300px] w-[300px] sm:h-[360px] sm:w-[360px] md:h-[400px] md:w-[400px]'
-      : 'h-[240px] w-[240px] sm:h-[290px] sm:w-[290px] lg:h-[320px] lg:w-[320px]';
+      : size === 'md'
+        ? 'h-[240px] w-[240px] sm:h-[290px] sm:w-[290px] lg:h-[320px] lg:w-[320px]'
+        : size === 'sm'
+          ? 'h-[116px] w-[116px]'
+          : 'h-[34px] w-[34px] shrink-0';
 
   return (
     <button

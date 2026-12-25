@@ -3,8 +3,6 @@ import {
   AppMode,
   ConnectionState,
   PdfDocumentState,
-  SpokenLanguage,
-  TranscriptEntry,
   TutorSubMode,
   VoiceId,
 } from '../types';
@@ -18,13 +16,11 @@ const MAX_RECONNECT_ATTEMPTS = 2;
 
 export interface UseGeminiLiveOptions {
   mode: AppMode;
-  language: SpokenLanguage;
   voice: VoiceId;
   tutorSubMode: TutorSubMode;
   pdfDoc: PdfDocumentState | null;
   currentPage: number;
   pageImagesRef: MutableRefObject<Map<number, string>>;
-  onSessionEnded: (transcript: TranscriptEntry[], coveredPages: number[]) => void;
 }
 
 function classifyMicError(err: unknown): string {
@@ -43,13 +39,11 @@ function classifyMicError(err: unknown): string {
 
 export function useGeminiLive({
   mode,
-  language,
   voice,
   tutorSubMode,
   pdfDoc,
   currentPage,
   pageImagesRef,
-  onSessionEnded,
 }: UseGeminiLiveOptions) {
   const [connectionState, setConnectionState] = useState<ConnectionState>('idle');
   const [isMuted, setIsMuted] = useState(false);
@@ -83,58 +77,27 @@ export function useGeminiLive({
   const reconnectAttemptsRef = useRef(0);
   const reconnectTimerRef = useRef<number | null>(null);
   const lastSyncedSignatureRef = useRef<string | null>(null);
-  const lastSentContextRef = useRef<string | null>(null);
+  const lastSentSubModeRef = useRef<TutorSubMode | null>(null);
   const sessionActiveRef = useRef(false);
-
-  // Silent background transcript & covered pages memory (never rendered during call)
-  const transcriptRef = useRef<TranscriptEntry[]>([]);
-  const pendingInputTextRef = useRef('');
-  const pendingOutputTextRef = useRef('');
-  const coveredPagesRef = useRef<Set<number>>(new Set());
 
   // Latest config refs
   const modeRef = useRef(mode);
-  const languageRef = useRef(language);
   const voiceRef = useRef(voice);
   const tutorSubModeRef = useRef(tutorSubMode);
   const pdfDocRef = useRef(pdfDoc);
   const currentPageRef = useRef(currentPage);
-  const onSessionEndedRef = useRef(onSessionEnded);
 
   useEffect(() => {
     modeRef.current = mode;
-    languageRef.current = language;
     voiceRef.current = voice;
     tutorSubModeRef.current = tutorSubMode;
     pdfDocRef.current = pdfDoc;
     currentPageRef.current = currentPage;
-    onSessionEndedRef.current = onSessionEnded;
-  }, [mode, language, voice, tutorSubMode, pdfDoc, currentPage, onSessionEnded]);
+  }, [mode, voice, tutorSubMode, pdfDoc, currentPage]);
 
   useEffect(() => {
     isMutedRef.current = isMuted;
   }, [isMuted]);
-
-  const flushTranscriptBuffers = useCallback(() => {
-    const inText = pendingInputTextRef.current.trim();
-    if (inText) {
-      transcriptRef.current.push({
-        role: 'user',
-        text: inText,
-        timestamp: Date.now(),
-      });
-      pendingInputTextRef.current = '';
-    }
-    const outText = pendingOutputTextRef.current.trim();
-    if (outText) {
-      transcriptRef.current.push({
-        role: 'model',
-        text: outText,
-        timestamp: Date.now(),
-      });
-      pendingOutputTextRef.current = '';
-    }
-  }, []);
 
   const stopAllPlayback = useCallback(() => {
     for (const src of activeSourcesRef.current) {
@@ -400,7 +363,6 @@ export function useGeminiLive({
         activeMode === 'pdf-tutor' ? pageImagesRef.current.get(activePage) : undefined;
 
       if (activeMode === 'pdf-tutor' && activeDoc) {
-        coveredPagesRef.current.add(activePage);
         lastSyncedSignatureRef.current = `${activePage}:${pageObj?.ocrText ? 'ocr' : 'raw'}`;
       }
 
@@ -417,7 +379,6 @@ export function useGeminiLive({
           JSON.stringify({
             type: 'start',
             mode: activeMode,
-            language: languageRef.current,
             voice: voiceRef.current,
             tutorSubMode: tutorSubModeRef.current,
             pdfFileName: activeDoc?.fileName,
@@ -450,27 +411,11 @@ export function useGeminiLive({
 
         if (msg.type === 'interrupted') {
           stopAllPlayback();
-          flushTranscriptBuffers();
           return;
         }
 
         if (msg.type === 'audio' && typeof msg.data === 'string') {
           scheduleAiAudio(msg.data);
-          return;
-        }
-
-        if (msg.type === 'inputTranscript' && typeof msg.text === 'string') {
-          pendingInputTextRef.current += msg.text;
-          return;
-        }
-
-        if (msg.type === 'outputTranscript' && typeof msg.text === 'string') {
-          pendingOutputTextRef.current += msg.text;
-          return;
-        }
-
-        if (msg.type === 'turnComplete') {
-          flushTranscriptBuffers();
           return;
         }
 
@@ -483,7 +428,7 @@ export function useGeminiLive({
             sessionActiveRef.current = false;
             stopCallTimer();
             teardownAudio();
-            setConnectionState('ended');
+            setConnectionState('idle');
             try {
               ws.close();
             } catch {}
@@ -499,7 +444,7 @@ export function useGeminiLive({
             stopCallTimer();
             teardownAudio();
             setErrorPill(typeof msg.label === 'string' ? msg.label : 'Invalid Key');
-            setConnectionState('ended');
+            setConnectionState('idle');
             try {
               ws.close();
             } catch {}
@@ -543,11 +488,10 @@ export function useGeminiLive({
         stopCallTimer();
         teardownAudio();
         setErrorPill((prev) => prev || 'Connection Error');
-        setConnectionState('ended');
+        setConnectionState('idle');
       };
     },
     [
-      flushTranscriptBuffers,
       scheduleAiAudio,
       setupAudioPipeline,
       startCallTimer,
@@ -560,12 +504,8 @@ export function useGeminiLive({
   const startCall = useCallback(() => {
     manualEndRef.current = false;
     reconnectAttemptsRef.current = 0;
-    transcriptRef.current = [];
-    pendingInputTextRef.current = '';
-    pendingOutputTextRef.current = '';
-    coveredPagesRef.current = new Set();
     lastSyncedSignatureRef.current = null;
-    lastSentContextRef.current = `${languageRef.current}:${tutorSubModeRef.current}`;
+    lastSentSubModeRef.current = tutorSubModeRef.current;
     setIsMuted(false);
     setDurationSeconds(0);
     setErrorPill(null);
@@ -577,27 +517,19 @@ export function useGeminiLive({
     sessionActiveRef.current = false;
     isConnectingRef.current = false;
     stopCallTimer();
-    flushTranscriptBuffers();
     teardownSessionSocket();
     teardownAudio();
     setIsMuted(false);
-    setConnectionState('ended');
-
-    const capturedTranscript = [...transcriptRef.current];
-    const covered = Array.from(coveredPagesRef.current).sort((a, b) => a - b);
-    onSessionEndedRef.current(capturedTranscript, covered);
-  }, [flushTranscriptBuffers, stopCallTimer, teardownAudio, teardownSessionSocket]);
+    setDurationSeconds(0);
+    setErrorPill(null);
+    setConnectionState('idle');
+  }, [stopCallTimer, teardownAudio, teardownSessionSocket]);
 
   const toggleMute = useCallback(() => {
     setIsMuted((prev) => !prev);
   }, []);
 
   const clearError = useCallback(() => {
-    setErrorPill(null);
-  }, []);
-
-  const resetToIdle = useCallback(() => {
-    setConnectionState((prev) => (prev === 'ended' ? 'idle' : prev));
     setErrorPill(null);
   }, []);
 
@@ -621,8 +553,6 @@ export function useGeminiLive({
     if (lastSyncedSignatureRef.current === signature) return;
 
     lastSyncedSignatureRef.current = signature;
-    coveredPagesRef.current.add(currentPage);
-
     const pageImage = pageImagesRef.current.get(currentPage);
 
     try {
@@ -640,13 +570,19 @@ export function useGeminiLive({
     }
   }, [mode, pdfDoc, currentPage, connectionState, pageImagesRef]);
 
-  // Mid-session system instruction update ONLY when Deep Explain <-> Quick Recall or Language changes
+  // Mid-session update ONLY when switching Deep Explain <-> Quick Recall during a live PDF Tutor call
   useEffect(() => {
     const ws = wsRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN || connectionState !== 'connected') return;
-    const contextKey = `${language}:${tutorSubMode}`;
-    if (lastSentContextRef.current === contextKey) return;
-    lastSentContextRef.current = contextKey;
+    if (
+      mode !== 'pdf-tutor' ||
+      !ws ||
+      ws.readyState !== WebSocket.OPEN ||
+      connectionState !== 'connected'
+    ) {
+      return;
+    }
+    if (lastSentSubModeRef.current === tutorSubMode) return;
+    lastSentSubModeRef.current = tutorSubMode;
 
     const activeDoc = pdfDocRef.current;
     const activePage = currentPageRef.current;
@@ -656,7 +592,6 @@ export function useGeminiLive({
         JSON.stringify({
           type: 'contextUpdate',
           mode: modeRef.current,
-          language,
           tutorSubMode,
           pdfFileName: activeDoc?.fileName,
           numPages: activeDoc?.numPages,
@@ -667,7 +602,7 @@ export function useGeminiLive({
     } catch {
       // Ignore if closing
     }
-  }, [language, tutorSubMode, connectionState]);
+  }, [mode, tutorSubMode, connectionState]);
 
   // Strict cleanup on unmount: zero audio leaks or stuck mics
   useEffect(() => {
@@ -692,6 +627,5 @@ export function useGeminiLive({
     endCall,
     toggleMute,
     clearError,
-    resetToIdle,
   };
 }
